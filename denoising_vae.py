@@ -19,8 +19,10 @@ DEFAULT_BETA = 1.0
 DEFAULT_SAMPLE_COUNT = 8
 IMAGE_SIZE = 128
 IMAGE_VECTOR_SIZE = IMAGE_SIZE * IMAGE_SIZE
-DATASET_DIR = Path("dataset/images")
+TRAIN_DATASET_DIR = Path("dataset/image/train")
+TEST_DATASET_DIR = Path("dataset/image/test")
 OUTPUT_DIR = Path("output/denoising_vae_images")
+MODEL_DIR = Path("output/denoising_vae_models")
 VALID_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 
 # Two simple controls for corruption behavior.
@@ -83,22 +85,43 @@ class Decoder(nn.Module):
 
 
 def get_loaders(batch_size: int):
-    if not DATASET_DIR.exists() or not DATASET_DIR.is_dir():
-        raise FileNotFoundError(f"Local dataset folder not found: {DATASET_DIR}")
+    if not TRAIN_DATASET_DIR.exists() or not TRAIN_DATASET_DIR.is_dir():
+        raise FileNotFoundError(f"Local train dataset folder not found: {TRAIN_DATASET_DIR}")
+    if not TEST_DATASET_DIR.exists() or not TEST_DATASET_DIR.is_dir():
+        raise FileNotFoundError(f"Local test dataset folder not found: {TEST_DATASET_DIR}")
 
     transform = transforms.Compose([
         transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)),
         transforms.ToTensor(),
     ])
-    dataset = LocalImageDataset(DATASET_DIR, transform)
+    dataset = LocalImageDataset(TRAIN_DATASET_DIR, transform)
     if len(dataset) == 0:
-        raise ValueError(f"No valid image files found in {DATASET_DIR}")
+        raise ValueError(f"No valid image files found in {TRAIN_DATASET_DIR}")
 
     train_loader = DataLoader(dataset, batch_size=batch_size, shuffle=True, num_workers=0)
-    preview_size = min(DEFAULT_SAMPLE_COUNT, len(dataset))
-    preview_loader = DataLoader(dataset, batch_size=preview_size, shuffle=False, num_workers=0)
+    test_dataset = LocalImageDataset(TEST_DATASET_DIR, transform)
+    if len(test_dataset) == 0:
+        raise ValueError(f"No valid image files found in {TEST_DATASET_DIR}")
+
+    preview_size = min(DEFAULT_SAMPLE_COUNT, len(test_dataset))
+    preview_loader = DataLoader(test_dataset, batch_size=preview_size, shuffle=False, num_workers=0)
     sample_images = next(iter(preview_loader))
     return train_loader, sample_images
+
+
+def save_models(encoder: nn.Module, decoder: nn.Module, latent_dim: int):
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    torch.save({"state_dict": encoder.state_dict(), "latent_dim": latent_dim}, MODEL_DIR / "encoder.pt")
+    torch.save(
+        {
+            "state_dict": decoder.state_dict(),
+            "latent_dim": latent_dim,
+            "image_size": IMAGE_SIZE,
+            "corruption_mode": CORRUPTION_MODE,
+            "corruption_region": CORRUPTION_REGION,
+        },
+        MODEL_DIR / "decoder.pt",
+    )
 
 
 def _choose_region(region: str) -> str:
@@ -252,6 +275,8 @@ def train(epochs: int, batch_size: int, lr: float, latent_dim: int, beta: float)
         if epoch == 1 or epoch % 10 == 0:
             save_comparison(epoch, encoder, decoder, sample_images, device, out_dir)
             print(f"Saved comparison image to {out_dir / f'epoch_{epoch:03d}.png'}")
+
+        save_models(encoder, decoder, latent_dim)
 
 
 def parse_args():
