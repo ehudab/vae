@@ -8,7 +8,7 @@ from torchvision import transforms
 from vae import DEFAULT_LATENT_DIM, IMAGE_SIZE, IMAGE_VECTOR_SIZE, MODEL_DIR, Decoder
 
 OUTPUT_DIR = Path("output/generated_samples")
-DEFAULT_NUM_SAMPLES = 16
+DEFAULT_NUM_SAMPLES = 6
 DEFAULT_SEED = 0
 
 

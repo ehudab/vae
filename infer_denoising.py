@@ -16,8 +16,8 @@ from denoising_vae import (
     Encoder,
     apply_corruption,
 )
-
-TEST_DIR = Path("dataset/image/test")
+TEST_DIR = Path("dataset/image/sample_test")
+# TEST_DIR = Path("dataset/image/test")
 OUTPUT_DIR = Path("output/denoising_inference")
 VALID_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 

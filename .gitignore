@@ -13,3 +13,4 @@ wheels/
 # Image folder
 dataset/
 output/
+fashion_dataset/
